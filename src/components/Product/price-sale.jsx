@@ -32,7 +32,11 @@ const PriceSale = ({
           </span>
           {percentSale > 0 && percentSale <= 100 && (
             <span className="text-danger text-xs pl-2 font-semibold">
-              -{percentSale}%
+              -
+              {percentSale.toLocaleString("vi-VN", {
+                maximumFractionDigits: 2,
+              })}
+              %
             </span>
           )}
         </div>
