@@ -701,6 +701,7 @@ var handlers = [
                                 PriceProductVAT: x.PriceProduct,
                                 PriceSaleVAT: insale(x) ? x.PriceSale : 0,
                             },
+                            SaleDecs: x.SaleDecs,
                             SaleDiscountPercent: x.SaleDiscountPercent,
                             rel: relList
                         }
@@ -2131,7 +2132,12 @@ function paging(lst, pi, ps) {
                     // log && console.log('bprice', bprice);
 
                     p.PriceSale = !bprice ? 0 : Math.round(bprice <= 100 ? (100 - bprice) * p.PriceProduct / 100 : bprice);
-                    p.SaleDecs = badd != null ? `Tặng ${badd} buổi` : null;
+                    var saleCases = sort.Cases || (badd != null ? sort.CasesAdd : '');
+                    if (saleCases) {
+                        p.SaleDecs = `Tặng ${saleCases} buổi`;
+                    } else if (!p.SaleDecs) {
+                        p.SaleDecs = prom.Title || 'Khuyến mãi';
+                    }
                     p.SaleBegin = sort.Promotion.FromDate;
                     p.SaleEnd = sort.Promotion.ToDate;
 

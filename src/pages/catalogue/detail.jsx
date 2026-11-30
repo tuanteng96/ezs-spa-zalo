@@ -106,6 +106,10 @@ const CatalogueDetailPage = () => {
 
   if (!data) return <></>;
 
+  const gift = (data.product?.SalesDesc?.trim() || data.product?.SaleDecs?.trim())
+    ?.replace(/^Tặng(?:\s*:\s*|\s+|$)/i, "")
+    .trim();
+
   return (
     <Page className="page !pt-0" hideScrollbar>
       <FormProvider {...methods}>
@@ -216,6 +220,12 @@ const CatalogueDetailPage = () => {
                 </div>
                 <PriceSaleDetail product={data?.product} />
               </div>
+              {gift && (
+                <div className="bg-white mb-2 px-3 py-2.5 flex items-baseline justify-between gap-3 font-semibold">
+                  <span className="shrink-0">Tặng</span>
+                  <span className="min-w-0 break-words text-right">{gift}</span>
+                </div>
+              )}
               {data.combos && data.combos.length > 1 && (
                 <div className="bg-white mb-2 p-3">
                   <div className="mb-2 font-semibold">Combo</div>
