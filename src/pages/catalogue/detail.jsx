@@ -45,10 +45,11 @@ const CatalogueDetailPage = () => {
     },
   });
 
+  const stockid = CurrentStocks?.ID || 0;
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ["CatalogueDetail", { id }],
+    queryKey: ["CatalogueDetail", { id, stockid }],
     queryFn: async () => {
-      const { data } = await ProdsAPI.prodId({ id });
+      const { data } = await ProdsAPI.prodId({ id, stockid });
       return data?.data;
     },
     onSuccess: (data) => {
@@ -106,9 +107,7 @@ const CatalogueDetailPage = () => {
 
   if (!data) return <></>;
 
-  const gift = (data.product?.SalesDesc?.trim() || data.product?.SaleDecs?.trim())
-    ?.replace(/^Tặng(?:\s*:\s*|\s+|$)/i, "")
-    .trim();
+  const giftSessions = data.product?.PromotionInfo?.AddMore;
 
   return (
     <Page className="page !pt-0" hideScrollbar>
@@ -220,10 +219,10 @@ const CatalogueDetailPage = () => {
                 </div>
                 <PriceSaleDetail product={data?.product} />
               </div>
-              {gift && (
+              {giftSessions > 0 && (
                 <div className="bg-white mb-2 px-3 py-2.5 flex items-baseline justify-between gap-3 font-semibold">
                   <span className="shrink-0">Tặng</span>
-                  <span className="min-w-0 break-words text-right">{gift}</span>
+                  <span className="min-w-0 break-words text-right">{giftSessions} buổi</span>
                 </div>
               )}
               {data.combos && data.combos.length > 1 && (

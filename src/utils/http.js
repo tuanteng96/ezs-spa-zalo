@@ -842,7 +842,7 @@ function isMatch(rule, url, response) {
 
 
 // *) Hàm apply mapper
-function applyMapper(response) {
+async function applyMapper(response) {
     const url = response?.config?.url || "";
 
     const rule = responseMappers.find((r) =>
@@ -852,7 +852,7 @@ function applyMapper(response) {
     if (!rule) return response.data;
 
     try {
-        return rule.map(response.data, response);
+        return await rule.map(response.data, response);
     } catch (e) {
         console.error("response mapper error:", e);
         return response.data;
@@ -866,18 +866,18 @@ const responseMappers = [
 
             return path.includes("/api/v3/prod") && params.get("cmd") === "getid" && Number(params.get('id')) > 0;
         },
-        map: (data, response) => {
-            if (!data || typeof data !== "object") return rs;
+        map: async (data, response) => {
+            const product = data?.data?.product;
+            if (!product || typeof product !== "object") return data;
 
-            if (!data.data || typeof data.data !== "object") return rs;
+            const promotionData = await window.ClientZData();
+            const pricedProduct = { ...product };
+            const stockID = Number(response.config.params?.stockid) || 0;
+            window.Promotion22.FillBest(pricedProduct, promotionData, stockID);
 
-            if (!data.data.product || typeof data.data.product !== "object") return rs;
-
-            let { applies } = window.Promotion22 && Promotion22.FillBest(data.data.product)
-
-            let PriceProduct = data.data.product.PriceProduct ?? 0;
-            let PriceSale = data.data.product.PriceSale ?? 0;
-            let VAT = data.data.product.VAT ?? "";
+            let PriceProduct = pricedProduct.PriceProduct ?? 0;
+            let PriceSale = pricedProduct.PriceSale ?? 0;
+            const VAT = pricedProduct.VAT ?? "";
 
             if (hasPriceExclVAT(VAT)) {
                 PriceProduct = Math.round(PriceProduct / ((100 + VAT) / 100));
@@ -887,15 +887,13 @@ const responseMappers = [
             return {
                 ...data,
                 data: {
-                    ...data?.data,
+                    ...data.data,
                     product: {
-                        ...data?.data?.product,
+                        ...pricedProduct,
                         PriceProduct,
                         PriceSale,
-                        PriceProductVAT: data.data.product.PriceProduct ?? 0,
-                        PriceSaleVAT: data.data.product.PriceSale ?? 0,
-                        SaleBegin: applies[0] && applies[0].p.SaleBegin,
-                        SaleEnd: applies[0] && applies[0].p.SaleEnd
+                        PriceProductVAT: pricedProduct.PriceProduct ?? 0,
+                        PriceSaleVAT: pricedProduct.PriceSale ?? 0
                     }
                 }
             };
@@ -915,7 +913,7 @@ ClientZ.interceptors.request.use(
 
 // Add a response interceptor
 ClientZ.interceptors.response.use(
-  response => {
+  async response => {
       handlers.forEach(h => {
           if (typeof h.onResponse == "function") {
               try {
@@ -925,7 +923,7 @@ ClientZ.interceptors.response.use(
           }
       });
 
-      response.data = applyMapper(response);
+      response.data = await applyMapper(response);
 
       return response;
   },
@@ -1873,14 +1871,14 @@ function paging(lst, pi, ps) {
 
         StockID: 0,
 
-        OnProduct(prod, actionOn, onNon) {
+        OnProduct(prod, actionOn, onNon, StockID = Promotion22.StockID) {
 
             var debug = prod.ID == debugProdID;
             if (debug) log && console.log('OnProduct', prod);
 
             if (sortList.length == 0) return;
             var maxIndex = -1;
-            var StockID = Promotion22.StockID;
+            var bestGift = null;
 
             //log && console.log('StockID', StockID);
 
@@ -1890,6 +1888,7 @@ function paging(lst, pi, ps) {
                 a.BestAdd = null;
                 a.BestPrice = null;
                 a.Cases = "";
+                a.CasesAdd = "";
 
                 //log && console.log('maxIndex-i', a);
                 var items = Array.isArray(a.Items) ? a.Items : [];
@@ -1972,18 +1971,22 @@ function paging(lst, pi, ps) {
                     if (debug) log && console.log('OnProduct.OnMGIDs', item, _case, a);
 
 
+                    var giftSessions = Number(item.AddMore);
+                    if (prod.IsService == 1 && giftSessions > a.BestAdd) {
+                        a.BestAdd = giftSessions;
+                        a.CasesAdd = _case;
+                    }
+
                     if (item.PriceSale != null && item.PriceSale > 0) {
                         if (item.PriceSale <= 100) {
                             //giảm %
                             if (a.BestPrice > 100) {
                                 a.BestPrice = item.PriceSale;
-                                a.BestAdd = null;
                                 a.Cases = _case;
                             }
                             else {
                                 if (a.BestPrice == null || item.PriceSale > a.BestPrice) {
                                     a.BestPrice = item.PriceSale;
-                                    a.BestAdd = null;
                                     a.Cases = _case;
                                 }
 
@@ -1999,7 +2002,6 @@ function paging(lst, pi, ps) {
                                 //cùng giảm tiền
                                 if (a.BestPrice == null || item.PriceSale > a.BestPrice) {
                                     a.BestPrice = item.PriceSale;
-                                    a.BestAdd = null;
                                     a.Cases = _case;
                                 }
                             }
@@ -2007,53 +2009,25 @@ function paging(lst, pi, ps) {
 
                     if (debug) log && console.log('OnProduct.item 1', item, a);
 
-                    if (item.AddMore != null & item.AddMore > 0 && prod.IsService == 1) {
-                        if (a.BestAdd == null) {
-                            a.BestAdd = item.AddMore;
-                            a.CasesAdd = _case;
-                        }
-                        else {
-                            if (a.BestAdd == null || item.AddMore > a.BestAdd) {
-                                a.BestAdd = item.AddMore;
-                                a.CasesAdd = _case;
-                            }
-
-                        }
-                    }
-
                     if (debug) log && console.log('OnProduct.item 100', item, a);
                 });
 
 
 
-                if (a.BestAdd == null && a.BestPrice == null) {
-                    //không có item trong ds Items nào khớp với sp
-                    continue;
+                if (a.BestAdd > 0 && (!bestGift || a.BestAdd > bestGift.BestAdd)) {
+                    bestGift = a;
                 }
 
-                //Tìm  ra ct tốt nhất trong các chuong trinh thỏa mãn
+                if (a.BestPrice == null) continue;
                 if (maxIndex == -1) {
                     maxIndex = i;
                     continue;
                 }
 
-
                 var b = sortList[maxIndex];
-
-
-
-                if (b.BestPrice == null) {
+                if (a.BestPrice <= 100 && (b.BestPrice > 100 || a.BestPrice >= b.BestPrice)) {
                     maxIndex = i;
                 }
-                else
-                    if (a.BestPrice <= 100) {
-                        if (b.BestPrice > 100) maxIndex = i;
-                        else {
-                            if (a.BestPrice >= b.BestPrice) maxIndex = i;
-                        }
-                    }
-                    else if (b.BestPrice <= 100) continue;
-
             }
 
             //log && console.log('maxIndex', maxIndex);
@@ -2061,12 +2035,12 @@ function paging(lst, pi, ps) {
 
             if (prod.ID == debugProdID) log && console.log('OnProduct.maxIndex', maxIndex);
 
-            if (maxIndex > -1) {
-                actionOn(sortList[maxIndex]);
+            if (maxIndex > -1 || bestGift) {
+                actionOn(maxIndex > -1 ? sortList[maxIndex] : bestGift, bestGift);
             }
 
         },
-        FillBest(product, _data) {
+        FillBest(product, _data, stockID) {
             if (_data) data = _data;
             var lst = Array.isArray(product) ? product : [product];
 
@@ -2104,13 +2078,13 @@ function paging(lst, pi, ps) {
                     log && console.log('FillBest.each', p)
                 }
 
-                OnProduct(p, (sort) => {
+                OnProduct(p, (sort, bestGift) => {
 
 
 
                     var prom = sort.Promotion;
                     var bprice = sort.BestPrice;
-                    var badd = sort.BestAdd;
+                    var badd = bestGift?.BestAdd ?? null;
 
                     if (!bprice && !badd) return;
 
@@ -2124,7 +2098,7 @@ function paging(lst, pi, ps) {
                         PriceSale: Math.round(bprice),
                         Title: prom.Title,
                         Cases: sort.Cases,
-                        CasesAdd: sort.CasesAdd,
+                        CasesAdd: bestGift?.CasesAdd,
                     };
                     if (p.ID == debugProdID) {
                         log && console.log('FillBest.bprice', bprice)
@@ -2132,9 +2106,8 @@ function paging(lst, pi, ps) {
                     // log && console.log('bprice', bprice);
 
                     p.PriceSale = !bprice ? 0 : Math.round(bprice <= 100 ? (100 - bprice) * p.PriceProduct / 100 : bprice);
-                    var saleCases = sort.Cases || (badd != null ? sort.CasesAdd : '');
-                    if (saleCases) {
-                        p.SaleDecs = `Tặng ${saleCases} buổi`;
+                    if (badd > 0) {
+                        p.SaleDecs = `Tặng ${badd} buổi`;
                     } else if (!p.SaleDecs) {
                         p.SaleDecs = prom.Title || 'Khuyến mãi';
                     }
@@ -2160,7 +2133,7 @@ function paging(lst, pi, ps) {
                             prodId: p.ID,
                             none: _case
                         });
-                })
+                }, stockID)
             })
 
 

@@ -28,8 +28,10 @@ const ProdsAPI = {
     http.get(
       `/app/index.aspx?cmd=cate_parentid&id=${id}&stockid=${stockid}&token=${token}`,
     ),
-  prodId: ({ id, token = "" }) =>
-    http.get(`/api/v3/prod?cmd=getid&id=${id}&mid=&token=${token}`),
+  prodId: ({ id, stockid, token = "" }) =>
+    http.get(`/api/v3/prod?cmd=getid&id=${id}&mid=&token=${token}`, {
+      params: { stockid },
+    }),
   roots: ({ MemberID = "", Pi = 1, Ps = 15, StockID = "", Key = "" }) =>
     http.get(
       `/api/v3/mbook?cmd=getroot&memberid=${MemberID}&ps=${Ps}&pi=${Pi}&key=${Key}&stockid=${StockID}`,
