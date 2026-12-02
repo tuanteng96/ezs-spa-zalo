@@ -701,7 +701,6 @@ var handlers = [
                                 PriceProductVAT: x.PriceProduct,
                                 PriceSaleVAT: insale(x) ? x.PriceSale : 0,
                             },
-                            SaleDecs: x.SaleDecs,
                             SaleDiscountPercent: x.SaleDiscountPercent,
                             rel: relList
                         }
@@ -1691,7 +1690,7 @@ function paging(lst, pi, ps) {
 
 
             if (best.length > 0) {
-                var valueList = best.map(x => x.Value || 0).sort();
+                var valueList = best.map(x => x.Value || 0).sort((a, b) => a - b);
                 //var v = valueList[valueList.length - 1] || 0; ??
                 var v = valueList[0] || 0;
 
@@ -1707,7 +1706,7 @@ function paging(lst, pi, ps) {
                         oi.PriceOrder = k.Value;
                         var suff = k.Key.Item.PriceSale <= 100 ? `(Giảm ${k.Key.Item.PriceSale}%)` : "";
                         oi.PP_ID = k.Key.Promotion.ID;
-                        oi.PP_Title = WebControl.MaxLen3(k.Key.Promotion.Title, 100 - suff.Length) + suff;
+                        oi.PP_Title = WebControl.MaxLen3(k.Key.Promotion.Title, 100 - suff.length) + suff;
                         oi.PP_Value = k.Key.Item.PriceSale;
                     }
                 })
@@ -1723,94 +1722,26 @@ function paging(lst, pi, ps) {
             }
 
         },
-        OnOrderItemOS(oi, order, prod) {
+        OnOrderItemAdd(oi, order, prod) {
             if (order.IsSkipPP == true) return;
 
-            var OnEach = PromotionProgramBLL.OnEach;
-            var IsValid = PromotionProgramBLL.IsValid;
-
-
-            //DateTime.Now = new Date();
-            var best = [];
-
-            OnEach('KM_TANG_BUOI', oi, order, prod, (ppv, prom) => {
-                var v = parseInt(prom.AddMore) || 0;
-
-                var any = false;
-                var max = 0;
-
-                log && console.log('KM_TANG_BUOI', ppv, prom);
-
-                best.every(x => {
-                    if (x.Key === ppv) {
-                        any = true;
-                        x.Value = Math.min(v, x.Value);
-
-                        max = x.Value > max ? x.Value : max;
-
-                        return false;
-                    }
-                    return true;
-                })
-
-                if (!any) {
-                    best.push({
-                        Key: ppv,
-                        Value: v
-                    });
-                    max = v;
+            var bestGift = null;
+            this.OnEach('KM_TANG_BUOI', oi, order, prod, (ppv, prom) => {
+                var sessions = parseInt(prom.AddMore, 10);
+                if (sessions > 0 && (!bestGift || sessions >= bestGift.sessions)) {
+                    bestGift = { promotion: ppv.Promotion, sessions };
                 }
+            });
 
-
-
-                //var sourceTitle = os.Title;
-                //context.best = best;
-
-                var id = oi.PP2_ID;
-                var tt = oi.PP2_Title;
-                var add = oi.PP2_Value;
-                oi.PP2_ID = 0;
-                oi.PP2_Title = "";
-                oi.PP2_Value = 0;
-
-
-                if (best.length > 0) {
-                    if (oi.PP_ID > 0) {
-                        best.every(k => {
-
-                            if (k.Key.Promotion.ID == oi.PP_ID) {
-                                var suff = "(Tặng " + k.Key.Item.AddMore + ")";
-                                oi.PP2_ID = k.Key.Promotion.ID;
-                                oi.PP2_Title = WebControl.MaxLen3(k.Key.Promotion.Title, 100 - suff.length) + suff;
-                                oi.PP2_Value = k.Key.Item.AddMore;
-                                return false;
-                            }
-
-                            return true;
-                        })
-
-                    } else {
-                        best.every(k => {
-
-                            //log && console.log('max', max, k.Value);
-
-                            if (k.Value == max) {
-                                var suff = "(Tặng " + k.Key.Item.AddMore + ")*";
-                                oi.PP2_ID = k.Key.Promotion.ID;
-                                oi.PP2_Title = WebControl.MaxLen3(k.Key.Promotion.Title, 100 - suff.length) + suff;
-                                oi.PP2_Value = k.Key.Item.AddMore;
-                                return false;
-                            }
-
-                            return true;
-                        })
-                    }
-                }
-
-                //log && console.log('KM_TANG_BUOI', best, oi);
-            })
-
-            // log && console.log('OnOrderItemOS', oi)
+            oi.PP2_ID = 0;
+            oi.PP2_Title = "";
+            oi.PP2_Value = 0;
+            if (bestGift) {
+                var suff = `(Tặng ${bestGift.sessions} buổi)`;
+                oi.PP2_ID = bestGift.promotion.ID;
+                oi.PP2_Title = WebControl.MaxLen3(bestGift.promotion.Title, 100 - suff.length) + suff;
+                oi.PP2_Value = bestGift.sessions;
+            }
         }
     }
 
@@ -2106,11 +2037,7 @@ function paging(lst, pi, ps) {
                     // log && console.log('bprice', bprice);
 
                     p.PriceSale = !bprice ? 0 : Math.round(bprice <= 100 ? (100 - bprice) * p.PriceProduct / 100 : bprice);
-                    if (badd > 0) {
-                        p.SaleDecs = `Tặng ${badd} buổi`;
-                    } else if (!p.SaleDecs) {
-                        p.SaleDecs = prom.Title || 'Khuyến mãi';
-                    }
+                    p.SaleDecs = badd != null ? `Tặng ${badd} buổi` : null;
                     p.SaleBegin = sort.Promotion.FromDate;
                     p.SaleEnd = sort.Promotion.ToDate;
 
@@ -3310,8 +3237,7 @@ function paging(lst, pi, ps) {
             //oi.PriceOrder = 0;
 
             PromotionProgramBLL.OnOrderItemPrice(oi, order, prod, promotionOSInsertContext);
-            PromotionProgramBLL.OnOrderItemOS(oi, order, prod, promotionOSInsertContext);
-            //log && console.log('PromotionProgramBLL.OnOrderItemOS', oi);
+            PromotionProgramBLL.OnOrderItemAdd(oi, order, prod);
 
             //log && console.log('oi.PriceOrder2', oi.PriceOrder);
 
