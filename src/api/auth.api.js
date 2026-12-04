@@ -51,7 +51,11 @@ const AuthAPI = {
     },
     rating: (MemberID = "") =>
     http.get(`/api/v3/OrderService?cmd=get_service_unrate&mid=${MemberID}`),
-    updateRating: ({MemberID, data}) => http.post(`/api/v3/OrderService?cmd=get_service_unrate&mid=${MemberID}`, data),
+    updateRating: async ({ MemberID, data }) => {
+      const response = await http.post(`/api/v3/OrderService?cmd=get_service_unrate&mid=${MemberID}`, data);
+      if (response.data?.error) throw new Error("Không gửi được đánh giá.");
+      return response;
+    },
     getHistoryService: ({MemberID, Token}) => http.get(`https://cserbeauty.com/services/preview.aspx?a=1&token=${Token}&cmd=loadOrderService&MemberID=${MemberID}&IsMember=0&fromOrderAdd=0
     `),
     getImageStaff2(data) {

@@ -5,8 +5,8 @@ import { createPortal } from "react-dom";
 import { Button, Checkbox, Input, Sheet, useNavigate, useSnackbar } from "zmp-ui";
 import { useLayout } from "../../layout/LayoutProvider";
 import { Controller, useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
 import AuthAPI from "../../api/auth.api";
+import ReviewStaffGift from "./ReviewStaffGift";
 
 const SheetRating = ({ data }) => {
   const queryClient = useQueryClient();
@@ -26,7 +26,8 @@ const SheetRating = ({ data }) => {
     defaultValues: {
       Rate: "",
       RateNote: "",
-      Feedbacks: []
+      Feedbacks: [],
+      GiftQuantity: null,
     }
   });
 
@@ -39,11 +40,14 @@ const SheetRating = ({ data }) => {
   });
 
   const onSubmit = (values) => {
+    if (updateMutation.isLoading) return;
+
     var bodyFormData = new FormData();
-    bodyFormData.append("rates", JSON.stringify(data.map(x => ({
+    bodyFormData.append("rates", JSON.stringify(data.map((x, index) => ({
       ID: x.os.ID,
-      Rate: values.Rate,
+      Rate: values.GiftQuantity && !values.Rate ? 0 : values.Rate,
       RateNote: [values.RateNote, ...values.Feedbacks].filter(x => x).toString(),
+      ...(index === 0 && values.GiftQuantity ? { StaffID: values.GiftQuantity } : {}),
     }))));
 
     updateMutation.mutate({
@@ -57,7 +61,10 @@ const SheetRating = ({ data }) => {
           duration: 10000,
         });
         setVisible(false)
-      }
+      },
+      onError: () => {
+        openSnackbar({ text: "Chưa gửi được đánh giá. Vui lòng thử lại.", type: "error" });
+      },
     })
   }
 
@@ -93,13 +100,18 @@ const SheetRating = ({ data }) => {
                 <div className="flex items-center justify-center">
                   {
                     Array(5).fill().map((_, i) => (
-                      <div className="ms-1.5" key={i} onClick={() => {
-                        field.onChange(i + 1)
-                        let index = GlobalConfig?.IPAD?.Items.findIndex(x => x.value === (i + 1))
-                        if (index > -1) {
-                          setSelected(GlobalConfig?.IPAD?.Items[index])
-                        }
-                      }}>
+                      <button
+                        type="button"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-gray-700"
+                        key={i}
+                        aria-label={`${i + 1} sao`}
+                        aria-pressed={Number(field.value) === i + 1}
+                        disabled={updateMutation.isLoading}
+                        onClick={() => {
+                          field.onChange(i + 1);
+                          setSelected(GlobalConfig?.IPAD?.Items?.find(x => x.value === i + 1));
+                        }}
+                      >
                         <svg
                           className={clsx("w-6 text-gray-300", Number(field.value) >= (i + 1) ? "text-warning" : "text-gray-300")}
                           aria-hidden="true"
@@ -109,7 +121,7 @@ const SheetRating = ({ data }) => {
                         >
                           <path d="M20.924 7.625a1.523 1.523 0 0 0-1.238-1.044l-5.051-.734-2.259-4.577a1.534 1.534 0 0 0-2.752 0L7.365 5.847l-5.051.734A1.535 1.535 0 0 0 1.463 9.2l3.656 3.563-.863 5.031a1.532 1.532 0 0 0 2.226 1.616L11 17.033l4.518 2.375a1.534 1.534 0 0 0 2.226-1.617l-.863-5.03L20.537 9.2a1.523 1.523 0 0 0 .387-1.575Z" />
                         </svg>
-                      </div>
+                      </button>
                     ))
                   }
                 </div>
@@ -142,6 +154,17 @@ const SheetRating = ({ data }) => {
                 />
               )
             }
+            <Controller
+              name="GiftQuantity"
+              control={control}
+              render={({ field }) => (
+                <ReviewStaffGift
+                  quantity={field.value}
+                  onChange={field.onChange}
+                  disabled={updateMutation.isLoading}
+                />
+              )}
+            />
           </div>
 
           <div className="p-4">

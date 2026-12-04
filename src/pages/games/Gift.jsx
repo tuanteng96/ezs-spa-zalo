@@ -4,7 +4,7 @@ import { toAbsolutePathAPI } from "../../utils/assetPath";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import NewsAPI from "../../api/news.api";
 import { useLayout } from "../../layout/LayoutProvider";
-import moment from "moment";
+import { getMiniGameExpiry } from "../../utils/date";
 import { formatArray } from "../../utils/formatArray";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -214,27 +214,7 @@ function WinnerModal({ data, prize, onClose, params }) {
                 >
                   HSD :
                   <span className="pl-[5px]">
-                    {moment(
-                      data?.ExpiredDate || params?.EndDate,
-                      "DD-MM-YYYY",
-                      true
-                    ).isValid()
-                      ? moment(params?.EndDate, "DD-MM-YYYY")
-                        .set({
-                          hours: "23",
-                          minutes: "59",
-                        })
-                        .format("DD-MM-YYYY")
-                      : moment()
-                        .set({
-                          hours: "23",
-                          minutes: "59",
-                        })
-                        .add(
-                          Number(data?.ExpiredDate || params?.EndDate || 7),
-                          "days"
-                        )
-                        .format("DD-MM-YYYY")}
+                    {getMiniGameExpiry(data, params?.EndDate).format("DD-MM-YYYY")}
                   </span>
                 </div>
               </div>
@@ -468,24 +448,9 @@ const GiftPage = () => {
         Type: "contact",
         StockID: CurrentStocks?.ID,
         DepartmentID: 22,
-        EndDate: moment(
-          data?.ExpiredDate || params.EndDate,
-          "DD-MM-YYYY",
-          true
-        ).isValid()
-          ? moment(data?.ExpiredDate || params.EndDate, "DD-MM-YYYY")
-            .set({
-              hours: "23",
-              minutes: "59",
-            })
-            .format("HH:mm YYYY-MM-DD")
-          : moment()
-            .set({
-              hours: "23",
-              minutes: "59",
-            })
-            .add(Number(data?.ExpiredDate || params.EndDate || 7), "days")
-            .format("HH:mm YYYY-MM-DD"),
+        EndDate: getMiniGameExpiry(data, params?.EndDate).format(
+          "HH:mm YYYY-MM-DD",
+        ),
       },
     });
   };

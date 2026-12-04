@@ -6,6 +6,7 @@ import { useFieldArray, useForm, Controller } from "react-hook-form";
 import PullToRefresh from "react-simple-pull-to-refresh";
 import { Icon, Page, Text, useNavigate, useSnackbar } from "zmp-ui";
 import AuthAPI from "../../api/auth.api";
+import ReviewStaffGift from "../../components/SheetRating/ReviewStaffGift";
 import { useLayout } from "../../layout/LayoutProvider";
 
 const CustomerRating = () => {
@@ -31,7 +32,7 @@ const CustomerRating = () => {
   useEffect(() => {
     if (Ratings) {
       reset({
-        rates: Ratings.map(x => ({ ...x, "ID": x.os.ID, "Rate": "", "RateNote": "", }))
+        rates: Ratings.map(x => ({ ...x, ID: x.os.ID, Rate: "", RateNote: "", GiftQuantity: null }))
       })
     }
 
@@ -46,19 +47,31 @@ const CustomerRating = () => {
   });
 
   const onSubmit = (values) => {
-    var bodyFormData = new FormData();
-    bodyFormData.append("rates", JSON.stringify(values.rates.filter(x => x.Rate > 0)));
+    const rates = values.rates.filter(x => x.Rate > 0 || x.GiftQuantity).map(({ ID, Rate, RateNote, GiftQuantity }) => ({
+      ID,
+      Rate: Rate || 0,
+      RateNote,
+      ...(GiftQuantity ? { StaffID: GiftQuantity } : {}),
+    }));
+    if (!rates.length || updateMutation.isLoading) return;
+
+    const bodyFormData = new FormData();
+    bodyFormData.append("rates", JSON.stringify(rates));
     updateMutation.mutate({
       data: bodyFormData,
       MemberID: Auth?.ID
     }, {
       onSuccess: () => {
+        reset();
         openSnackbar({
           text: "Thực hiện đánh giá thành công.",
           type: "success",
           duration: 10000,
         });
-      }
+      },
+      onError: () => {
+        openSnackbar({ text: "Chưa gửi được đánh giá. Vui lòng thử lại.", type: "error" });
+      },
     })
   }
 
@@ -148,7 +161,7 @@ const CustomerRating = () => {
                   <div className="p-4">
                     {
                       fields.map((item, index) => (
-                        <div className="bg-white mb-4 last:mb-0 rounded-lg" key={index}>
+                        <div className="bg-white mb-4 last:mb-0 rounded-lg" key={item.id}>
                           <div className="border-b p-4">
                             <div className="uppercase font-semibold mb-2">
                               {index + 1}. {item.prod.Title}
@@ -159,15 +172,21 @@ const CustomerRating = () => {
                               Hoàn thành lúc {moment(item.os.BookDate).format("HH:mm DD/MM/YYYY")}
                             </div>
                             <Controller
-                              name={`rates[${index}].Rate`}
+                              name={`rates.${index}.Rate`}
                               control={control}
                               render={({ field: { ref, ...field }, fieldState }) => (
                                 <div className="flex items-center justify-center my-3.5">
                                   {
                                     Array(5).fill().map((_, i) => (
-                                      <div className="ms-1.5" key={i} onClick={() => {
-                                        field.onChange(i + 1)
-                                      }}>
+                                      <button
+                                        type="button"
+                                        className="flex h-11 w-11 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-gray-700"
+                                        key={i}
+                                        aria-label={`${i + 1} sao`}
+                                        aria-pressed={Number(field.value) === i + 1}
+                                        disabled={updateMutation.isLoading}
+                                        onClick={() => field.onChange(i + 1)}
+                                      >
                                         <svg
                                           className={clsx("w-6 text-gray-300", Number(field.value) >= (i + 1) ? "text-warning" : "text-gray-300")}
                                           aria-hidden="true"
@@ -177,7 +196,7 @@ const CustomerRating = () => {
                                         >
                                           <path d="M20.924 7.625a1.523 1.523 0 0 0-1.238-1.044l-5.051-.734-2.259-4.577a1.534 1.534 0 0 0-2.752 0L7.365 5.847l-5.051.734A1.535 1.535 0 0 0 1.463 9.2l3.656 3.563-.863 5.031a1.532 1.532 0 0 0 2.226 1.616L11 17.033l4.518 2.375a1.534 1.534 0 0 0 2.226-1.617l-.863-5.03L20.537 9.2a1.523 1.523 0 0 0 .387-1.575Z" />
                                         </svg>
-                                      </div>
+                                      </button>
                                     ))
                                   }
                                 </div>
@@ -190,6 +209,18 @@ const CustomerRating = () => {
                                 <span key={i}>{user.FullName}</span>
                               ))}
                             </div>
+
+                            <Controller
+                              name={`rates.${index}.GiftQuantity`}
+                              control={control}
+                              render={({ field }) => (
+                                <ReviewStaffGift
+                                  quantity={field.value}
+                                  onChange={field.onChange}
+                                  disabled={updateMutation.isLoading}
+                                />
+                              )}
+                            />
 
                             {/* <div className="rating">
                               <StarComponent
@@ -207,7 +238,7 @@ const CustomerRating = () => {
 
               </div>
               {
-                watch()?.rates.some(x => x.Rate > 0) && (
+                watch("rates").some(x => x.Rate > 0 || x.GiftQuantity) && (
                   <div className="w-full p-4">
                     <button
                       className="bg-app flex items-center justify-center text-white cursor-pointer w-full h-12 rounded-full disabled:opacity-60"
