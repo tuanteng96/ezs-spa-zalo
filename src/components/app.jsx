@@ -19,7 +19,7 @@ const MyApp = () => {
       <App>
         <LayoutProvider>
           <CartProvider>
-            <SnackbarProvider>
+            <SnackbarProvider zIndex={10001}>
               <ZMPRouter>
                 <Layout />
               </ZMPRouter>

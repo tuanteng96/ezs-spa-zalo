@@ -10,10 +10,12 @@ import { toAbsolutePath } from "../../utils/assetPath";
 import { HtmlParser } from "../../components/HtmlParser";
 import { NavLink } from "react-router-dom";
 import { CardWrap } from "../../components/Service/card-wrap";
+import { useConfigs } from "../../layout/MasterLayout";
 
 const CatalogueServicePage = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { openBooking } = useConfigs();
   let { id } = useParams();
 
   const [scrollTop, setScrollTop] = useState(0);
@@ -73,6 +75,11 @@ const CatalogueServicePage = () => {
   }
 
   if (!data) return <></>;
+
+  const bookingState = {
+    formState: { Roots: [{ ID: data?.root?.ID, Title: data?.root?.Title }] },
+    prevState: pathname,
+  };
 
   return (
     <Page className="page !pt-0 !pb-safe-bottom bg-white" hideScrollbar>
@@ -136,17 +143,8 @@ const CatalogueServicePage = () => {
           <div className="p-3">
             <NavLink
               to="/booking"
-              state={{
-                formState: {
-                  Roots: [
-                    {
-                      ID: data?.root?.ID,
-                      Title: data?.root.Title,
-                    },
-                  ],
-                },
-                prevState: pathname,
-              }}
+              onClick={(event) => openBooking("/booking", bookingState, event)}
+              state={bookingState}
               className="bg-app py-3.5 text-center rounded-3xl text-white font-bold block cursor-pointer"
             >
               Đặt lịch ngay

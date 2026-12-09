@@ -5,6 +5,7 @@ import { BottomNavigation, Icon, useNavigate } from "zmp-ui";
 import { useVirtualKeyboardVisible } from "../../hook";
 import { useCart } from "../../layout/CartProvider";
 import { useLayout } from "../../layout/LayoutProvider";
+import { useConfigs } from "../../layout/MasterLayout";
 import { CartIcon } from "./CartIcon";
 
 export const NO_BOTTOM_NAVIGATION_PAGES = [
@@ -28,6 +29,7 @@ export const NO_BOTTOM_NAVIGATION_PAGES = [
   "/user/customer-booking-manage",
   "/user/customer-branch",
   "/booking",
+  "/class-booking",
   "/search",
   "/contact",
   "/minigame"
@@ -43,6 +45,7 @@ export const Navigation = () => {
   const [active, setActive] = useState("/");
   const keyboardVisible = useVirtualKeyboardVisible();
   let { GlobalConfig } = useLayout();
+  const { openBooking } = useConfigs();
 
   let navigate = useNavigate();
 
@@ -101,7 +104,7 @@ export const Navigation = () => {
       fixed
       activeKey={active}
       onChange={(key) => {
-        if (key !== "contact") setActive(key);
+        if (key !== "contact" && key !== "/booking") setActive(key);
       }}
     >
       <BottomNavigation.Item
@@ -134,11 +137,7 @@ export const Navigation = () => {
         key="/booking"
         icon={<Icon icon="zi-calendar" />}
         activeIcon={<Icon icon="zi-calendar-solid" />}
-        onClick={() =>
-          onChangePath({
-            Key: "/booking",
-          })
-        }
+        onClick={() => openBooking("/booking", { prevState: pathname + search })}
       //linkTo="/booking"
       />
       <BottomNavigation.Item

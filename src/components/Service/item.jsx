@@ -1,6 +1,6 @@
 import React from "react";
 import { useLocation } from "react-router";
-import { useNavigate } from "zmp-ui";
+import { useConfigs } from "../../layout/MasterLayout";
 import { toAbsolutePath } from "../../utils/assetPath";
 import { HtmlParser } from "../HtmlParser";
 import { ImageLazy } from "../ImagesLazy";
@@ -8,7 +8,7 @@ import { CardWrap } from "./card-wrap";
 import { ServicePicker } from "./picker";
 
 export const ServiceItem = ({ service }) => {
-  let navigate = useNavigate();
+  const { openBooking } = useConfigs();
   const { pathname, search } = useLocation()
   return (
     <ServicePicker service={service}>
@@ -24,19 +24,11 @@ export const ServiceItem = ({ service }) => {
               />
               <div onClick={(e) => {
                 e.stopPropagation()
-                navigate("/booking", {
-                  state: {
-                    prevState:
-                      pathname + search + `&SheetID=${service?.root?.ID}`,
-                    formState: {
-                      Roots: [
-                        {
-                          ID: service?.root?.ID,
-                          Title: service?.root?.Title,
-                        },
-                      ],
-                    },
-                  },
+                const backSearch = new URLSearchParams(search);
+                backSearch.set("SheetID", service.root.ID);
+                openBooking("/booking", {
+                  prevState: `${pathname}?${backSearch}`,
+                  formState: { Roots: [{ ID: service.root.ID, Title: service.root.Title }] },
                 });
               }} className="bg-app text-white absolute top-4 left-0 py-3 px-4 font-medium rounded-r before:content-[''] before:absolute before:-left-[5px] before:top-0 before:rounded-l before:h-[calc(100%+.438em)] before:w-[.469em] before:bg-app after:content-[''] after:absolute after:w-[.313em] after:h-[.313em] after:-left-[3px] after:-bottom-[.313em] after:bg-[#f5f5fa] after:rounded-l">Đặt lịch ngay</div>
             </div>

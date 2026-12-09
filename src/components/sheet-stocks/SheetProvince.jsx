@@ -1,212 +1,93 @@
 import clsx from "clsx";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, Select, Sheet } from "zmp-ui";
 import { useLayout } from "../../layout/LayoutProvider";
 
-const SheetProvince = ({ onChange, active, open, onHide, StocksHide }) => {
-  const {
-    CurrentStocks,
-    onSaveStocks,
-    actionStocksVisible,
-    onHideActionStocks,
-    Stocks,
-  } = useLayout();
+const { Option } = Select;
 
-  let [StocksList, setStocksList] = useState([]);
-  let [ProvincesList, setProvincesList] = useState([]);
+const SheetProvince = ({ onChange, active, open, onHide, StocksHide, stocks }) => {
+  const { CurrentStocks, onSaveStocks, actionStocksVisible, onHideActionStocks, Stocks } = useLayout();
+  const [province, setProvince] = useState("");
+  const [district, setDistrict] = useState("");
+  const visible = open ?? actionStocksVisible;
+  const close = onHide || onHideActionStocks;
+  const selected = active ?? (onChange ? undefined : CurrentStocks?.ID);
 
-  let [ActiveProvinces, setActiveProvinces] = useState(null);
-  let [ActiveDistricts, setActiveDistricts] = useState(null);
-
-  useEffect(() => {
-    let newStocks = [];
-    let Provinces = [];
-
-    for (let x of Stocks) {
-      let obj = {
-        ...x,
+  const hiddenIds = new Set(
+    (Array.isArray(StocksHide) ? StocksHide : String(StocksHide ?? "").split(/[^0-9]+/)).map(String),
+  );
+  const available = (stocks ?? Stocks ?? []).filter(
+    (stock) => !hiddenIds.has(String(stock.ID)),
+  ).map((stock) => {
+    if (!stock.DescSEO) return stock;
+    try {
+      const place = JSON.parse(stock.DescSEO)?.place;
+      if (!Array.isArray(place)) return stock;
+      return {
+        ...stock,
+        Province: place.find((item) => item.Parentid > 0) ?? stock.Province,
+        District: place.find((item) => !item.Parentid) ?? stock.District,
       };
-      let newDesc = x.DescSEO ? JSON.parse(x.DescSEO) : null;
-
-      if (newDesc && newDesc.place && newDesc.place.length > 0) {
-        obj.Province = newDesc.place.filter((o) => o.Parentid > 0)[0];
-        obj.District = newDesc.place.filter((o) => !o.Parentid)[0];
-      }
-      newStocks.push(obj);
+    } catch {
+      return stock;
     }
+  }).sort((a, b) => Number(a.Province?.Parentid || 0) - Number(b.Province?.Parentid || 0));
 
-    for (let province of newStocks) {
-      let index = Provinces.findIndex(
-        (x) =>
-          province?.Province?.Parentid &&
-          Number(province?.Province?.Parentid) === Number(x.Parentid),
-      );
-      if (index > -1) {
-        let indexDistr = Provinces[index].Districts.findIndex(
-          (o) => Number(o.ID) === Number(province?.District?.ID),
-        );
-        if (indexDistr === -1) {
-          Provinces[index].Districts.push({
-            ...province?.District,
-            label: province?.District?.Title || null,
-            value: province?.District?.ID || null,
-          });
-        }
-      } else {
-        Provinces.push({
-          ...province?.Province,
-          label: province?.Province?.Title || null,
-          value: province?.Province?.Parentid || null,
-          Districts: [
-            {
-              ...province?.District,
-              label: province?.District?.Title || null,
-              value: province?.District?.ID || null,
-            },
-          ],
-        });
-      }
-    }
-
-    if (StocksHide && StocksHide.length > 0) {
-      newStocks = newStocks.filter((o) => !StocksHide.includes(o.ID));
-    }
-
-    newStocks = newStocks?.sort(
-      (a, b) =>
-        Number(a?.Province?.Parentid || 0) - Number(b?.Province?.Parentid || 0),
-    );
-
-    setStocksList(newStocks);
-    setProvincesList(Provinces && Provinces.filter((x) => x.value));
-  }, [Stocks, StocksHide]);
-
-  useEffect(() => {
-    if (Stocks) {
-      let newValues = [...Stocks];
-
-      if (ActiveProvinces) {
-        let newActiveProvinces = JSON.parse(ActiveProvinces);
-        newValues = newValues.filter(
-          (x) =>
-            Number(x?.Province?.Parentid) === Number(newActiveProvinces?.value),
-        );
-      }
-      if (ActiveDistricts) {
-        let newActiveDistricts = JSON.parse(ActiveDistricts);
-        newValues = newValues.filter(
-          (x) => Number(x?.District?.ID) === Number(newActiveDistricts?.value),
-        );
-      }
-
-      newValues = newValues?.sort(
-        (a, b) =>
-          Number(a?.Province?.Parentid || 0) -
-          Number(b?.Province?.Parentid || 0),
-      );
-
-      if (StocksHide && StocksHide.length > 0) {
-        newValues = newValues.filter((o) => !StocksHide.includes(o.ID));
-      }
-      setStocksList(newValues);
-    }
-  }, [ActiveProvinces, ActiveDistricts, StocksHide]);
+  const provinces = new Map();
+  const districts = new Map();
+  const results = available.filter((stock) => {
+    const provinceId = stock.Province?.Parentid;
+    if (provinceId && stock.Province.Title) provinces.set(String(provinceId), stock.Province.Title);
+    if (province && String(provinceId) !== province) return false;
+    const districtId = stock.District?.ID;
+    if (districtId && stock.District.Title) districts.set(String(districtId), stock.District.Title);
+    return !district || String(districtId) === district;
+  });
 
   return createPortal(
-    <Sheet
-      className="bg-white"
-      mask
-      autoHeight
-      visible={open || actionStocksVisible}
-      onClose={onHide || onHideActionStocks}
-      swipeToClose
-    >
-      <div className="h-full flex flex-col max-h-[60vh]">
-        <div className="flex items-center justify-center h-12 px-4">
+    <Sheet className="bg-white" mask autoHeight visible={visible} onClose={close} swipeToClose>
+      <div className="flex h-full max-h-[60vh] flex-col" role="dialog" aria-modal="true" aria-label="Chọn cơ sở gần bạn"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented) close();
+        }}>
+        <div className="flex h-12 shrink-0 items-center justify-center px-4">
           Chọn cơ sở gần bạn ?
         </div>
-        <div className="grid grid-cols-2 gap-4 px-4 pb-4 mt-3">
-          <div>
-            <Select
-              placeholder="Chọn tỉnh / thành phố"
-              label="Tỉnh / Thành phố"
-              onChange={(val) => setActiveProvinces(val)}
-              value={ActiveProvinces}
-              closeOnSelect
-              className="select-not-label"
-            >
-              {ProvincesList &&
-                ProvincesList.map((item, index) => (
-                  <Option
-                    value={JSON.stringify(item)}
-                    title={item.label}
-                    key={index}
-                  />
-                ))}
-            </Select>
-          </div>
-          <div>
-            <Select
-              placeholder="Chọn quận / huyện"
-              label="Quận / Huyện"
-              onChange={(val) => setActiveDistricts(val)}
-              value={ActiveDistricts}
-              closeOnSelect
-              className="select-not-label"
-              disabled={!ActiveDistricts}
-            >
-              {ActiveProvinces &&
-                JSON.parse(ActiveProvinces).Districts &&
-                JSON.parse(ActiveProvinces).Districts.map((item, index) => (
-                  <Option
-                    value={JSON.stringify(item.value)}
-                    title={item.label}
-                    key={index}
-                  />
-                ))}
-            </Select>
-          </div>
+        <div className="mt-3 grid shrink-0 grid-cols-2 gap-4 px-4 pb-4">
+          <Select placeholder="Chọn tỉnh / thành phố" label="Tỉnh / Thành phố"
+            onChange={(value) => { setProvince(value); setDistrict(""); }} value={province}
+            closeOnSelect className="select-not-label">
+            {[...provinces].map(([id, title]) => <Option key={id} value={id} title={title} />)}
+          </Select>
+          <Select placeholder="Chọn quận / huyện" label="Quận / Huyện"
+            onChange={setDistrict} value={district} closeOnSelect className="select-not-label"
+            disabled={!province || !districts.size}>
+            {[...districts].map(([id, title]) => <Option key={id} value={id} title={title} />)}
+          </Select>
         </div>
-        <div className="px-4 overflow-auto grow">
-          {StocksList &&
-            StocksList.map((item, index) => (
-              <div
-                className={clsx(
-                  "border capitalize cursor-pointer relative rounded-lg mb-4",
-                  active
-                    ? Number(item.ID) === Number(active)
-                      ? "border-app text-app py-4 pl-4 pr-14"
-                      : "border-[#b9bdc1] p-4"
-                    : item.ID === CurrentStocks?.ID
-                      ? "border-app text-app py-4 pl-4 pr-14"
-                      : "border-[#b9bdc1] p-4",
-                )}
-                key={index}
-                onClick={() => {
-                  onChange ? onChange(item) : onSaveStocks(item);
-                }}
-              >
-                <div className="truncate mb-1 font-semibold text-[16px]">
-                  {item.Title}
-                </div>
-                <div className="font-light text-muted">
-                  {item.Desc || "Đang cập nhập"}
-                </div>
-                {Number(item.ID) === Number(CurrentStocks?.ID) && (
-                  <div className="absolute right-4 top-2/4 -translate-y-2/4">
+        <div className="min-h-0 grow overflow-auto overscroll-contain px-4">
+          {results.length ? results.map((item) => {
+            const isSelected = String(item.ID) === String(selected);
+            return (
+              <button type="button" aria-pressed={isSelected}
+                className={clsx("relative mb-4 block w-full rounded-lg border text-left capitalize focus-visible:ring-2 focus-visible:ring-app",
+                  isSelected ? "border-app py-4 pl-4 pr-14 text-app" : "border-[#b9bdc1] p-4")}
+                key={item.ID} onClick={() => (onChange || onSaveStocks)(item)}>
+                <span className="mb-1 block break-words text-[16px] font-semibold">{item.Title}</span>
+                {item.Desc && <span className="block break-words font-light text-muted">{item.Desc}</span>}
+                {isSelected && (
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2" aria-hidden="true">
                     <Icon icon="zi-check" />
-                  </div>
+                  </span>
                 )}
-              </div>
-            ))}
+              </button>
+            );
+          }) : <p role="status">Không tìm thấy cơ sở phù hợp.</p>}
         </div>
-        <div
-          className="px-4 h-14 min-h-[56px] text-center border-t border-separator flex items-center justify-center text-danger font-semibold"
-          onClick={onHideActionStocks}
-        >
-          Đóng
-        </div>
+        <button type="button"
+          className="h-14 shrink-0 border-t border-separator px-4 text-center font-semibold text-danger focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-app"
+          onClick={close}>Đóng</button>
       </div>
     </Sheet>,
     document.body,

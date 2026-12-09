@@ -1,9 +1,11 @@
 import React, { lazy, Suspense } from "react";
 import { Route } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AnimationRoutes, Spinner } from "zmp-ui";
 import { Navigation } from "../components/Navigation";
-import { MasterLayout } from "./MasterLayout";
+import { MasterLayout, useConfigs } from "./MasterLayout";
 import ProtectedRoute from "./_core/ProtectedRoute";
+import BookingChoicesSheet, { bookingMode } from "../components/BookingChoicesSheet";
 
 const CataloguePage = lazy(() => import("../pages/catalogue"));
 const CatalogueServicePage = lazy(
@@ -42,6 +44,7 @@ const CustomerBranchDetail = lazy(
 );
 
 const BookingPage = lazy(() => import("../pages/booking"));
+const ClassBookingPage = lazy(() => import("../pages/class-booking"));
 
 const SearchPage = lazy(() => import("../pages/search"));
 
@@ -87,6 +90,27 @@ const SuspensedView = ({ children }) => {
     </Suspense>
   );
 };
+
+function BookingEntry() {
+  const { GlobalConfig } = useLayout();
+  const { openClassBooking, resetClassBookingCheck, classBookingCheck } = useConfigs();
+  const { search, state } = useLocation();
+  const navigate = useNavigate();
+  const mode = bookingMode(GlobalConfig, search, state);
+  if (mode === "service") return <BookingPage />;
+  if (mode === "class") return <Navigate to="/class-booking" replace state={state} />;
+  const close = () => {
+    resetClassBookingCheck();
+    if (state?.prevState || !window.history.state?.idx) {
+      navigate(state?.prevState || "/", { replace: true });
+    } else {
+      navigate(-1);
+    }
+  };
+  return <BookingChoicesSheet visible config={GlobalConfig} search={search} state={state}
+    classBookingCheck={classBookingCheck} replace onClose={close}
+    onBookClass={() => openClassBooking(state, { inSheet: true, replace: true })} />;
+}
 
 const Layout = () => {
   const { Ratings, GlobalConfig } = useLayout()
@@ -353,8 +377,18 @@ const Layout = () => {
           path="/booking"
           element={
             <SuspensedView>
-              <BookingPage />
+              <BookingEntry />
             </SuspensedView>
+          }
+        />
+        <Route
+          path="/class-booking/*"
+          element={
+            <ProtectedRoute>
+              <SuspensedView>
+                <ClassBookingPage />
+              </SuspensedView>
+            </ProtectedRoute>
           }
         />
         <Route

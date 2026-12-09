@@ -1,10 +1,10 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { useNavigate } from "zmp-ui";
 import { useLayout } from "../../layout/LayoutProvider";
+import { useConfigs } from "../../layout/MasterLayout";
 
 const BookingFinish = () => {
-  const navigate = useNavigate();
+  const { openBooking } = useConfigs();
 
   const {GlobalConfig} = useLayout()
 
@@ -483,19 +483,12 @@ const BookingFinish = () => {
         >
           Quản lý đặt lịch
         </NavLink>
-        <div
+        <button type="button"
           className="border-app text-app border w-[180px] text-center py-3.5 rounded mt-2.5 shadow-3xl font-medium"
-          onClick={() => {
-            navigate({
-              pathname: "/booking",
-              options: {
-                state: null,
-              },
-            });
-          }}
+          onClick={() => openBooking()}
         >
           Đặt lịch mới
-        </div>
+        </button>
       </div>
     </div>
   );

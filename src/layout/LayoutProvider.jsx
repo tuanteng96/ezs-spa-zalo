@@ -120,7 +120,7 @@ const LayoutProvider = ({ children }) => {
       return null;
     },
     onSuccess: (data) => {
-      // AuthAPI.authen({ token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJBdXRoMlR5cGUiOiJNZW1iZXJFbnQiLCJJRCI6IjQ1OTg3IiwiVG9rZW5JZCI6IjEyMzIxMTExNjE4MDAzMjgiLCJuYmYiOjE3OTUwNzQzNTUsImV4cCI6MTg4MTQ3NDM1NSwiaWF0IjoxNzk1MDc0MzU1fQ.iQ5NK4Cvs9PXBIsyWiRl5AGEA3M_kU687l5bXEGqRus" })
+      // AuthAPI.authen({ token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJBdXRoMlR5cGUiOiJNZW1iZXJFbnQiLCJJRCI6IjQ2MTIxIiwiVG9rZW5JZCI6IjEyMzQzMDk1MjIwMDAwNDYiLCJuYmYiOjE3OTY3ODQ4OTcsImV4cCI6MTg4MzE4NDg5NywiaWF0IjoxNzk2Nzg0ODk3fQ.KMOny1RW3jld5dS7OJUaiaxxzs0Xc6UyIJXVOASTaN8" })
       //   .then(({ data }) => {
       //     if (!data?.error) {
       //       onSaveAuth(data);

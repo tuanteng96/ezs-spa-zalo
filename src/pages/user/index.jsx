@@ -11,9 +11,11 @@ import ConfigsAPI from "../../api/configs.api";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import AuthAPI from "../../api/auth.api";
 import PickerOTP from "./components/PickerOTP";
+import { classFlags } from "../class-booking/rules";
 
 const UserPage = () => {
   const { Auth, onLogout, GlobalConfig, AccessToken } = useLayout();
+  const { classes, classOnly } = classFlags(GlobalConfig);
   const { ZaloInfo } = useConfigs();
   const navigate = useNavigate();
 
@@ -424,7 +426,7 @@ const UserPage = () => {
                 </div>
               )}
             </ProtectedNavLink>
-            <ProtectedNavLink to="/user/customer-booking-manage">
+            {!classOnly && <ProtectedNavLink to="/user/customer-booking-manage">
               {({ onClick }) => (
                 <div
                   className="flex items-center justify-between cursor-pointer border-b last:border-0 pb-3.5 mb-3.5 last:pb-0 last:mb-0"
@@ -436,7 +438,18 @@ const UserPage = () => {
                   </div>
                 </div>
               )}
-            </ProtectedNavLink>
+            </ProtectedNavLink>}
+            {classes && (
+              <ProtectedNavLink to="/class-booking/history">
+                {({ onClick }) => (
+                  <button type="button" onClick={onClick}
+                    className="flex w-full items-center justify-between gap-2 text-left font-medium">
+                    Quản lý lịch học
+                    <Icon icon="zi-chevron-right" aria-hidden="true" className="text-muted" />
+                  </button>
+                )}
+              </ProtectedNavLink>
+            )}
           </div>
         </div>
 

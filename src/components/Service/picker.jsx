@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
-import { Sheet, Text, useNavigate } from "zmp-ui";
+import { Sheet, Text } from "zmp-ui";
 import { useQueryParams } from "../../hook";
+import { useConfigs } from "../../layout/MasterLayout";
 
 export const ServicePicker = ({ children, service }) => {
   const { pathname, search } = useLocation();
-  const navigate = useNavigate();
+  const { openBooking } = useConfigs();
   const queryParams = useQueryParams();
 
   const [visible, setVisible] = useState(false);
@@ -44,19 +45,11 @@ export const ServicePicker = ({ children, service }) => {
                 <div
                   onClick={() => {
                     setVisible(false);
-                    navigate("/booking", {
-                      state: {
-                        prevState:
-                          pathname + search + `&SheetID=${service?.root?.ID}`,
-                        formState: {
-                          Roots: [
-                            {
-                              ID: service?.root?.ID,
-                              Title: service?.root?.Title,
-                            },
-                          ],
-                        },
-                      },
+                    const backSearch = new URLSearchParams(search);
+                    backSearch.set("SheetID", service.root.ID);
+                    openBooking("/booking", {
+                      prevState: `${pathname}?${backSearch}`,
+                      formState: { Roots: [{ ID: service.root.ID, Title: service.root.Title }] },
                     });
                   }}
                   className="bg-app py-3.5 text-center rounded-3xl text-white font-bold mb-3 block cursor-pointer"

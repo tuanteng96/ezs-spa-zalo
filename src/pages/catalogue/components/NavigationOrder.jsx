@@ -5,14 +5,26 @@ import { useSnackbar } from "zmp-ui";
 import { Link, useLocation } from "react-router-dom";
 import clsx from "clsx";
 import { useLayout } from "../../../layout/LayoutProvider";
+import { useConfigs } from "../../../layout/MasterLayout";
 
 export const NavigationOrder = ({ item, options, combo }) => {
   let { GlobalConfig } = useLayout();
   const { Auth } = useLayout();
+  const { openBooking } = useConfigs();
 
   const { openSnackbar } = useSnackbar();
 
   let { pathname } = useLocation()
+
+  const bookingUrl = `/booking?${new URLSearchParams({
+    prevState: pathname,
+    initialValues: JSON.stringify({
+      RootIdS: [{
+        Title: combo?.[0]?.Product?.Title || item.Title,
+        ID: combo?.[0]?.Product?.ID || item.ID,
+      }],
+    }),
+  })}`;
 
   const openChatScreen = () => {
     openChat({
@@ -100,14 +112,7 @@ export const NavigationOrder = ({ item, options, combo }) => {
             </div>
           )}
         </PickerOrder>
-        {item.IsService === 1 && <Link to={`/booking?prevState=${pathname}&initialValues=${JSON.stringify({
-          RootIdS: [
-            {
-              Title: combo?.[0]?.Product?.Title || item?.Title,
-              ID: combo?.[0]?.Product?.ID || item?.ID
-            }
-          ]
-        })}`} className={clsx("flex-1 text-white relative text-center flex items-center justify-center", (item.IsService === 1 ? (!GlobalConfig?.APP?.Services?.HideButtonOrder && item.IsDisplayPrice !== 0) : item.IsService !== 1) ? "bg-success" : "bg-app")}>
+        {item.IsService === 1 && <Link to={bookingUrl} onClick={(event) => openBooking(bookingUrl, { prevState: pathname }, event)} className={clsx("flex-1 text-white relative text-center flex items-center justify-center", (item.IsService === 1 ? (!GlobalConfig?.APP?.Services?.HideButtonOrder && item.IsDisplayPrice !== 0) : item.IsService !== 1) ? "bg-success" : "bg-app")}>
           Đặt lịch
           {
             (item.IsService === 1 ? (!GlobalConfig?.APP?.Services?.HideButtonOrder && item.IsDisplayPrice !== 0) : item.IsService !== 1) && (
